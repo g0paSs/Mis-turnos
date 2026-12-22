@@ -53,7 +53,7 @@ const anchor=new Date(2026,11,20,12);
 const cycle=[["MAÑANA","06:00 – 14:00","morning","☀"],["MAÑANA","06:00 – 14:00","morning","☀"],["TARDE","14:00 – 22:00","afternoon","◒"],["TARDE","14:00 – 22:00","afternoon","◒"],["NOCHE","22:00 – 06:00","night","☾"],["NOCHE","22:00 – 06:00","night","☾"],["LIBRE","Descanso","free","♡"],["LIBRE","Descanso","free","♡"],["LIBRE","Descanso","free","♡"],["LIBRE","Descanso","free","♡"]];
 const types={MAÑANA:["06:00 – 14:00","morning","☀"],TARDE:["14:00 – 22:00","afternoon","◒"],NOCHE:["22:00 – 06:00","night","☾"]};
 const key="mis-turnos-v1";
-let data={extras:[],festivos:[]};try{data={...data,...JSON.parse(localStorage.getItem(key)||"{}")}}catch(e){}
+let data={extras:[],festivos:[]};try{const stored=JSON.parse(localStorage.getItem(key)||"{}");if(stored&&typeof stored==="object"){data.extras=Array.isArray(stored.extras)?stored.extras:[];data.festivos=Array.isArray(stored.festivos)?stored.festivos:[]}}catch(e){}
 let viewDate=new Date();viewDate.setDate(1);let selected=new Date();selected.setHours(12,0,0,0);
 const $=id=>document.getElementById(id);
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -61,7 +61,7 @@ const parse=s=>{let [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d,12)
 const save=()=>localStorage.setItem(key,JSON.stringify(data));
 const same=(a,b)=>iso(a)===iso(b);
 function shift(d){let n=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate(),12)-anchor)/86400000);return cycle[((n%10)+10)%10]}
-function getShift(d){let ex=data.extras.filter(x=>x.date===iso(d)).at(-1);if(ex){let t=types[ex.type];return{name:ex.type,hours:t[0],cls:t[1],icon:t[2],extra:true}}let s=shift(d);return{name:s[0],hours:s[1],cls:s[2],icon:s[3],extra:false}}
+function getShift(d){let ex=null;for(let i=data.extras.length-1;i>=0;i--){if(data.extras[i]&&data.extras[i].date===iso(d)){ex=data.extras[i];break}}if(ex&&types[ex.type]){let t=types[ex.type];return{name:ex.type,hours:t[0],cls:t[1],icon:t[2],extra:true}}let s=shift(d)||cycle[6];return{name:s[0],hours:s[1],cls:s[2],icon:s[3],extra:false}}
 function holiday(d){return data.festivos.some(x=>x.date===iso(d))}
 function dateLong(d){return d.toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}
 function render(){
@@ -69,7 +69,7 @@ function render(){
  const first=new Date(viewDate.getFullYear(),viewDate.getMonth(),1,12),daysIn=new Date(viewDate.getFullYear(),viewDate.getMonth()+1,0).getDate(),offset=(first.getDay()+6)%7;
  let out="";for(let i=0;i<offset;i++)out+='<div class="day empty"></div>';
  let counts={MAÑANA:0,TARDE:0,NOCHE:0,LIBRE:0};
- for(let n=1;n<=daysIn;n++){let d=new Date(viewDate.getFullYear(),viewDate.getMonth(),n,12),s=getShift(d);counts[s.name]++;let isSel=same(d,selected),isToday=same(d,new Date()),hol=holiday(d);
+ for(let n=1;n<=daysIn;n++){let d=new Date(viewDate.getFullYear(),viewDate.getMonth(),n,12),s=getShift(d);if(Object.prototype.hasOwnProperty.call(counts,s.name))counts[s.name]++;let isSel=same(d,selected),isToday=same(d,new Date()),hol=holiday(d);
  out+=`<button class="day ${s.cls}${isSel?" selected":""}${isToday?" today":""}${hol?" holiday":""}" data-date="${iso(d)}"><span class="num">${n}</span><span class="short">${s.name==="MAÑANA"?"Mañana":s.name==="TARDE"?"Tarde":s.name==="NOCHE"?"Noche":"Libre"}</span><span class="time">${s.name==="LIBRE"?"":s.hours.replace(" – ","–").replace(":00","").replace(":00","")}</span>${hol?'<span class="holidaymark">✦ FESTIVO</span>':""}</button>`}
  const totalCells=offset+daysIn;const trailing=(7-(totalCells%7))%7;for(let i=0;i<trailing;i++)out+='<div class="day empty"></div>'
  $("days").innerHTML=out;
