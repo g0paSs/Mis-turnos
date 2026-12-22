@@ -1,0 +1,9 @@
+{
+  "name": "MIS TURNOS",
+  "short_name": "Mis Turnos",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f5f4fa",
+  "theme_color": "#f6f5fb",
+  "icons": []
+}
