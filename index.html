@@ -53,7 +53,7 @@ nav{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;backdrop-filter:
 <nav><button class="navbtn active" data-tab="calendarView"><span class="ni">▦</span>Calendario</button><button class="navbtn" data-tab="extrasPanel"><span class="ni">＋</span>Extras</button><button class="navbtn" data-tab="holidaysPanel"><span class="ni">✦</span>Festivos</button><button class="navbtn" data-tab="statsPanel"><span class="ni">▥</span>Estadísticas</button></nav>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithRedirect, getRedirectResult, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, setPersistence, browserLocalPersistence, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, onSnapshot, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -66,6 +66,8 @@ const firebaseConfig = {
   measurementId: "G-MX89ZP62FK"
 };
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app),provider=new GoogleAuthProvider();
+provider.setCustomParameters({prompt:"select_account"});
+const authPersistenceReady=setPersistence(auth,browserLocalPersistence);
 const anchor=new Date(2026,11,20,12);
 const cycle=[["MAÑANA","06:00 – 14:00","morning","☀"],["MAÑANA","06:00 – 14:00","morning","☀"],["TARDE","14:00 – 22:00","afternoon","◒"],["TARDE","14:00 – 22:00","afternoon","◒"],["NOCHE","22:00 – 06:00","night","☾"],["NOCHE","22:00 – 06:00","night","☾"],["LIBRE","Descanso","free","♡"],["LIBRE","Descanso","free","♡"],["LIBRE","Descanso","free","♡"],["LIBRE","Descanso","free","♡"]];
 const types={MAÑANA:["06:00 – 14:00","morning","☀"],TARDE:["14:00 – 22:00","afternoon","◒"],NOCHE:["22:00 – 06:00","night","☾"]};
