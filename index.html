@@ -29,14 +29,14 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
 nav{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;backdrop-filter:blur(18px);border-top:1px solid #eae9f1;padding:9px 10px calc(9px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:5px;z-index:5}.navbtn{border:0;background:transparent;border-radius:15px;padding:8px 13px;color:#83899a;font-size:10px;font-weight:700;min-width:68px}.navbtn .ni{display:block;font-size:19px;margin-bottom:3px}.navbtn.active{background:#f9e4ef;color:#a52d68}
 .panel{display:none;margin-top:14px;background:#fff;border-radius:22px;padding:17px;box-shadow:0 8px 30px #2723440a}.panel.show{display:block}.panel h2{font-size:18px;margin:0 0 12px}.formrow{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.formrow input,.formrow select{min-width:0;flex:1;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fafafd;font:inherit;color:var(--ink)}.primary{border:0;border-radius:12px;padding:12px 15px;background:#7568d8;color:#fff;font-weight:750}.secondary{border:0;border-radius:12px;padding:11px 13px;background:#f0eff7;color:#6258ad;font-weight:700}.item{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line);font-size:13px}.item:last-child{border:0}.delete{border:0;background:#fff0f2;color:#c04c64;border-radius:9px;padding:7px 9px;font-weight:700}
 .note{font-size:11px;color:#858b99;line-height:1.45;margin-top:12px}
-.syncbox{margin:0 0 14px;padding:12px 14px;background:#fff;border:1px solid #eceaf4;border-radius:16px;display:flex;align-items:center;justify-content:space-between;gap:10px}.syncinfo{min-width:0}.syncstate{font-size:12px;font-weight:800}.syncuser{font-size:10px;color:#858b99;margin-top:3px;overflow-wrap:anywhere}.syncbutton{border:0;border-radius:11px;padding:10px 12px;background:#7568d8;color:#fff;font-size:11px;font-weight:800;white-space:nowrap}.syncbutton.secondary-sync{background:#f0eff7;color:#6258ad}.syncerror{font-size:11px;color:#bd4357;margin-top:7px;line-height:1.4}
+.syncbox{margin:0 0 14px;padding:12px 14px;background:#fff;border:1px solid #eceaf4;border-radius:16px;display:flex;align-items:center;justify-content:space-between;gap:10px}.syncinfo{min-width:0;flex:1}.syncstate{font-size:12px;font-weight:800}.syncuser{font-size:10px;color:#858b99;margin-top:3px;overflow-wrap:anywhere;line-height:1.4}.syncbutton{border:0;border-radius:11px;padding:10px 12px;background:#7568d8;color:#fff;font-size:11px;font-weight:800;white-space:nowrap}.syncbutton.secondary-sync{background:#f0eff7;color:#6258ad}.syncerror{font-size:11px;color:#bd4357;margin-top:7px;line-height:1.4;overflow-wrap:anywhere}
 @media(min-width:600px){.day{min-height:95px}.day .num{font-size:16px}.day .short{font-size:11px}.day .time{font-size:9px}.app{padding-left:24px;padding-right:24px}}
 </style>
 </head>
 <body>
 <div class="app">
 <header><div class="brand"><div class="heart">♥</div>MIS TURNOS</div><button class="iconbtn" id="settings" aria-label="Ajustes">⚙</button></header>
-<div id="syncBox" class="syncbox"><div class="syncinfo"><div class="syncstate" id="syncState">Preparando sincronización…</div><div class="syncuser" id="syncUser">Tus datos siguen guardados en este dispositivo.</div></div><button class="syncbutton" id="syncButton">Conectar Google</button></div>
+<div id="syncBox" class="syncbox"><div class="syncinfo"><div class="syncstate" id="syncState">Preparando sincronización…</div><div class="syncuser" id="syncUser">Tus datos siguen guardados en este dispositivo.</div><div class="syncerror" id="syncError" hidden></div></div><button class="syncbutton" id="syncButton">Conectar Google</button></div>
 <div id="calendarView">
 <div class="monthbar"><div class="monthtitle" id="monthTitle"></div><div class="monthcontrols"><button id="prev" aria-label="Mes anterior">‹</button><button id="next" aria-label="Mes siguiente">›</button></div></div>
 <button class="todaylink" id="todayBtn">VOLVER A HOY</button>
@@ -73,37 +73,60 @@ const cycle=[["MAÑANA","06:00 – 14:00","morning","☀"],["MAÑANA","06:00 –
 const types={MAÑANA:["06:00 – 14:00","morning","☀"],TARDE:["14:00 – 22:00","afternoon","◒"],NOCHE:["22:00 – 06:00","night","☾"]};
 const key="mis-turnos-v1";
 let data={extras:[],festivos:[]};
-try{const stored=JSON.parse(localStorage.getItem(key)||"{}");if(stored&&typeof stored==="object"){data.extras=Array.isArray(stored.extras)?stored.extras:[];data.festivos=Array.isArray(stored.festivos)?stored.festivos:[]}}catch(e){}
-let currentUser=null,cloudReady=false,unsubscribeCloud=null,writeQueue=Promise.resolve();
+try{const stored=JSON.parse(localStorage.getItem(key)||"{}");if(stored&&typeof stored==="object"){data.extras=Array.isArray(stored.extras)?stored.extras:[];data.festivos=Array.isArray(stored.festivos)?stored.festivos:[]}}catch(e){console.warn("No se pudieron leer los datos locales:",e)}
+let currentUser=null,cloudReady=false,unsubscribeCloud=null,writeQueue=Promise.resolve(),authGeneration=0;
 let viewDate=new Date();viewDate.setDate(1);let selected=new Date();selected.setHours(12,0,0,0);
 const $=id=>document.getElementById(id);
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const parse=s=>{let [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d,12)};
 const same=(a,b)=>iso(a)===iso(b);
 function localSave(){localStorage.setItem(key,JSON.stringify(data))}
-function save(){
-  localSave();
-  if(currentUser&&cloudReady){
-    const ref=doc(db,"users",currentUser.uid,"mis-turnos","main");
-    const payload={extras:data.extras,festivos:data.festivos,updatedAt:serverTimestamp()};
-    writeQueue=writeQueue.then(()=>setDoc(ref,payload,{merge:true})).catch(err=>{console.error(err);setSyncStatus("Error al sincronizar","Tus cambios siguen guardados en este dispositivo.",true)});
-  }
+function errorText(err){
+  const code=err?.code||"sin-código";
+  const message=err?.message||String(err)||"Error desconocido";
+  return `${code}: ${message}`;
 }
-function setSyncStatus(state,user="",error=false){
-  $("syncState").textContent=state;$("syncUser").textContent=user;
+function setSyncStatus(state,user="",error=""){
+  $("syncState").textContent=state;
+  $("syncUser").textContent=user;
   $("syncState").style.color=error?"#bd4357":"";
+  const errEl=$("syncError");errEl.hidden=!error;errEl.textContent=error?`Detalle técnico: ${error}`:"";
   $("syncButton").textContent=currentUser?"Desconectar":"Conectar Google";
   $("syncButton").classList.toggle("secondary-sync",!!currentUser);
-  $("settingsSync").innerHTML=`<div class="syncbox"><div class="syncinfo"><div class="syncstate">${state}</div><div class="syncuser">${user}</div></div><button class="syncbutton ${currentUser?"secondary-sync":""}" id="settingsSyncButton">${currentUser?"Desconectar":"Conectar Google"}</button></div>${error?'<div class="syncerror">No se ha podido completar la sincronización. Comprueba tu conexión e inténtalo de nuevo.</div>':""}`;
-  const b=$("settingsSyncButton");if(b)b.onclick=()=>currentUser?signOut(auth).catch(showAuthError):startGoogleSignIn();
+  $("settingsSync").innerHTML="";
+  const wrap=document.createElement("div");wrap.className="syncbox";
+  const info=document.createElement("div");info.className="syncinfo";
+  const st=document.createElement("div");st.className="syncstate";st.textContent=state;st.style.color=error?"#bd4357":"";
+  const who=document.createElement("div");who.className="syncuser";who.textContent=user;
+  info.append(st,who);
+  if(error){const detail=document.createElement("div");detail.className="syncerror";detail.textContent="Detalle técnico: "+error;info.append(detail)}
+  const b=document.createElement("button");b.className="syncbutton"+(currentUser?" secondary-sync":"");b.textContent=currentUser?"Desconectar":"Conectar Google";
+  b.onclick=()=>currentUser?signOut(auth).catch(showAuthError):startGoogleSignIn();
+  wrap.append(info,b);$("settingsSync").append(wrap);
 }
-function showAuthError(err){console.error(err);alert("No se pudo completar la conexión con Google. Comprueba que estás usando la cuenta autorizada y vuelve a intentarlo.\n\n"+(err?.message||""))}
+function showAuthError(err){
+  console.error("Error de autenticación:",err);
+  setSyncStatus("No se pudo iniciar sesión con Google","Comprueba la cuenta y vuelve a intentarlo.",errorText(err));
+  alert("No se pudo completar la conexión con Google.\n\n"+errorText(err));
+}
 async function startGoogleSignIn(){
   try{
     await authPersistenceReady;
     await signInWithPopup(auth,provider);
-  }catch(err){
-    showAuthError(err);
+  }catch(err){showAuthError(err)}
+}
+function save(){
+  try{localSave()}catch(err){console.error("Error guardando localmente:",err);alert("No se pudieron guardar los datos en este dispositivo: "+(err.message||err));return}
+  if(currentUser&&cloudReady){
+    const user=currentUser;
+    const ref=doc(db,"users",user.uid,"mis-turnos","main");
+    const payload={extras:data.extras,festivos:data.festivos,updatedAt:serverTimestamp()};
+    writeQueue=writeQueue.then(()=>setDoc(ref,payload,{merge:true})).then(()=>{
+      if(currentUser?.uid===user.uid)setSyncStatus("Sincronizado con Google",user.email||"Tus dispositivos comparten los mismos datos.");
+    }).catch(err=>{
+      console.error("Error escribiendo en Firestore:",err);
+      if(currentUser?.uid===user.uid)setSyncStatus("Error al sincronizar","Tus cambios siguen guardados en este dispositivo.",errorText(err));
+    });
   }
 }
 $("syncButton").onclick=()=>currentUser?signOut(auth).catch(showAuthError):startGoogleSignIn();
@@ -157,6 +180,7 @@ $("exportBtn").onclick=()=>{let blob=new Blob([JSON.stringify(data,null,2)],{typ
 $("importFile").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.extras)||!Array.isArray(x.festivos))throw Error();data={extras:x.extras,festivos:x.festivos};save();render();alert("Copia importada.")}catch(err){alert("El archivo no es válido.")}e.target.value=""};
 
 onAuthStateChanged(auth,async user=>{
+ const thisGeneration=++authGeneration;
  if(unsubscribeCloud){unsubscribeCloud();unsubscribeCloud=null}
  currentUser=user;cloudReady=false;
  if(!user){setSyncStatus("Sin conectar con Google","Tus datos siguen guardados en este dispositivo.");return}
@@ -169,7 +193,9 @@ onAuthStateChanged(auth,async user=>{
        tx.set(ref,{extras:data.extras,festivos:data.festivos,updatedAt:serverTimestamp()});
      }
    });
+   if(thisGeneration!==authGeneration||currentUser?.uid!==user.uid)return;
    const first=await getDoc(ref);
+   if(thisGeneration!==authGeneration||currentUser?.uid!==user.uid)return;
    if(first.exists()){
      const cloud=first.data();
      data={extras:Array.isArray(cloud.extras)?cloud.extras:[],festivos:Array.isArray(cloud.festivos)?cloud.festivos:[]};
@@ -177,17 +203,20 @@ onAuthStateChanged(auth,async user=>{
    }
    cloudReady=true;
    unsubscribeCloud=onSnapshot(ref,snap=>{
-     if(!snap.exists())return;
+     if(thisGeneration!==authGeneration||currentUser?.uid!==user.uid||!snap.exists())return;
      const cloud=snap.data();
      const incoming={extras:Array.isArray(cloud.extras)?cloud.extras:[],festivos:Array.isArray(cloud.festivos)?cloud.festivos:[]};
      if(JSON.stringify(incoming)!==JSON.stringify(data)){
        data=incoming;localSave();render();
      }
      setSyncStatus("Sincronizado con Google",user.email||"Tus dispositivos comparten los mismos datos.");
-   },err=>{console.error(err);setSyncStatus("Error de sincronización",user.email||"",true)});
+   },err=>{
+     console.error("Error escuchando cambios de Firestore:",err);
+     if(thisGeneration===authGeneration)setSyncStatus("Error de sincronización",user.email||"",errorText(err));
+   });
  }catch(err){
-   console.error(err);
-   setSyncStatus("No se pudo conectar con Firebase",user.email||"Revisa la cuenta y las reglas de Firestore.",true);
+   console.error("Error conectando con Firestore:",err);
+   if(thisGeneration===authGeneration)setSyncStatus("No se pudo conectar con Firebase",user.email||"La sesión de Google está iniciada, pero Firestore ha rechazado o no ha podido completar la operación.",errorText(err));
  }
 });
 $("extraDate").value=iso(new Date());$("holidayDate").value=iso(new Date());showTab("calendarView");render();
