@@ -74,7 +74,7 @@ const types={MAÑANA:["06:00 – 14:00","morning","☀"],TARDE:["14:00 – 22:00
 const key="mis-turnos-v1";
 let data={extras:[],festivos:[]};
 try{const stored=JSON.parse(localStorage.getItem(key)||"{}");if(stored&&typeof stored==="object"){data.extras=Array.isArray(stored.extras)?stored.extras:[];data.festivos=Array.isArray(stored.festivos)?stored.festivos:[]}}catch(e){}
-let currentUser=null,cloudReady=false,unsubscribeCloud=null,writeQueue=Promise.resolve(),syncMessage="";
+let currentUser=null,cloudReady=false,unsubscribeCloud=null,writeQueue=Promise.resolve();
 let viewDate=new Date();viewDate.setDate(1);let selected=new Date();selected.setHours(12,0,0,0);
 const $=id=>document.getElementById(id);
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -98,9 +98,15 @@ function setSyncStatus(state,user="",error=false){
   const b=$("settingsSyncButton");if(b)b.onclick=()=>currentUser?signOut(auth).catch(showAuthError):startGoogleSignIn();
 }
 function showAuthError(err){console.error(err);alert("No se pudo completar la conexión con Google. Comprueba que estás usando la cuenta autorizada y vuelve a intentarlo.\n\n"+(err?.message||""))}
-function startGoogleSignIn(){signInWithRedirect(auth,provider).catch(showAuthError)}
+async function startGoogleSignIn(){
+  try{
+    await authPersistenceReady;
+    await signInWithPopup(auth,provider);
+  }catch(err){
+    showAuthError(err);
+  }
+}
 $("syncButton").onclick=()=>currentUser?signOut(auth).catch(showAuthError):startGoogleSignIn();
-getRedirectResult(auth).catch(showAuthError);
 
 function shift(d){let n=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate(),12)-anchor)/86400000);return cycle[((n%10)+10)%10]}
 function getShift(d){let ex=null;for(let i=data.extras.length-1;i>=0;i--){if(data.extras[i]&&data.extras[i].date===iso(d)){ex=data.extras[i];break}}if(ex&&types[ex.type]){let t=types[ex.type];return{name:ex.type,hours:t[0],cls:t[1],icon:t[2],extra:true}}let s=shift(d)||cycle[6];return{name:s[0],hours:s[1],cls:s[2],icon:s[3],extra:false}}
