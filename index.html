@@ -71,7 +71,7 @@ function render(){
  let counts={MAÑANA:0,TARDE:0,NOCHE:0,LIBRE:0};
  for(let n=1;n<=daysIn;n++){let d=new Date(viewDate.getFullYear(),viewDate.getMonth(),n,12),s=getShift(d);counts[s.name]++;let isSel=same(d,selected),isToday=same(d,new Date()),hol=holiday(d);
  out+=`<button class="day ${s.cls}${isSel?" selected":""}${isToday?" today":""}${hol?" holiday":""}" data-date="${iso(d)}"><span class="num">${n}</span><span class="short">${s.name==="MAÑANA"?"Mañana":s.name==="TARDE"?"Tarde":s.name==="NOCHE"?"Noche":"Libre"}</span><span class="time">${s.name==="LIBRE"?"":s.hours.replace(" – ","–").replace(":00","").replace(":00","")}</span>${hol?'<span class="holidaymark">✦ FESTIVO</span>':""}</button>`}
- while((offset+daysIn)%7!==0) {out+='<div class="day empty"></div>';if((offset+daysIn++)>50)break}
+ const totalCells=offset+daysIn;const trailing=(7-(totalCells%7))%7;for(let i=0;i<trailing;i++)out+='<div class="day empty"></div>'
  $("days").innerHTML=out;
  $("days").querySelectorAll("[data-date]").forEach(b=>b.onclick=()=>{selected=parse(b.dataset.date);render()});
  const s=getShift(selected),hol=holiday(selected);
